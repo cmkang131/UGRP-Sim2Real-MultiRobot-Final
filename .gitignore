@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+.venv-*/
+venv/
+
+# Local experiment outputs & logs
+runs/
+*.jsonl
+*.log
+
+# Local secrets & configs
+.env
+*.key
+*.pem
+ugrp_robots.conf
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

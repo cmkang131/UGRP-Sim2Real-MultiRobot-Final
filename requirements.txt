@@ -1,0 +1,10 @@
+# Core runtime, vision, plotting, and offline testing dependencies
+numpy>=1.24
+opencv-contrib-python>=4.8
+matplotlib>=3.7
+pytest>=8.0
+
+# Optional: required only for closed-loop ACT Transformer inference (skills/act_3color_pick.py
+# and tests/test_act_3color_pick.py)
+# torch>=2.2
+# lerobot
