@@ -17,6 +17,7 @@ REPO_ROOT="$(cd "$EXP_DIR/.." && pwd)"
 PY="${PY:-python3}"
 
 DRY_RUN=0
+FLEET_APPLY=1
 COLOR="green"
 PLANNER="nemotron"
 CAP_S="240"
@@ -27,6 +28,8 @@ usage() {
   cat <<EOF
 Usage: bash $(basename "$0") [options]
   --dry-run                Skip preflight and run all selected trials in --dry-run mode (zero robot motion)
+  --no-fleet-apply         Live mode: run preflight_fleet.sh check-only (no file sync / server restart);
+                           the per-robot >= 6850 mV + server-running gate still runs before trials
   --color green|red|blue   Target cube color (default: green)
   --out <dir>              Output directory (default: $REPO_ROOT/runs/{live|dry}_3r_pingpong_<timestamp>)
   --only <csv>             Comma-separated trial numbers to run from 1..6 (default: 1,2,3,4,5,6)
@@ -39,6 +42,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
+    --no-fleet-apply) FLEET_APPLY=0; shift ;;
     --color) COLOR="${2:?missing value for --color}"; shift 2 ;;
     --out) OUT="${2:?missing value for --out}"; shift 2 ;;
     --only) ONLY="${2:?missing value for --only}"; shift 2 ;;
@@ -79,8 +83,13 @@ echo " out=$OUT"
 echo "========================================================================"
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
-  echo "[PREFLIGHT] Running preflight_fleet.sh --apply --start-servers ..."
-  bash "$EXP_DIR/preflight_fleet.sh" --apply --start-servers
+  if [[ "$FLEET_APPLY" -eq 1 ]]; then
+    echo "[PREFLIGHT] Running preflight_fleet.sh --apply --start-servers ..."
+    bash "$EXP_DIR/preflight_fleet.sh" --apply --start-servers
+  else
+    echo "[PREFLIGHT] Running preflight_fleet.sh (check-only, --no-fleet-apply) ..."
+    bash "$EXP_DIR/preflight_fleet.sh" || true
+  fi
   echo "[PREFLIGHT] Verifying all 3 robots (ugrp1, ras1, ras2) >= 6850 mV + servers running ..."
   "$PY" -c "
 import sys, types

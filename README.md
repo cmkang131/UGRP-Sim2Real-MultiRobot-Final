@@ -96,6 +96,7 @@ UGRP-Sim2Real-MultiRobot-Final/
 ├── requirements.txt
 ├── docs/
 │   ├── REAL_EXP_PLAYBOOK.md       # Step-by-step live hardware runbook
+│   ├── TOMORROW_QUICKSTART.md     # 1-command launch checklist (KO/EN)
 │   └── apriltag36h11_id0_1_2_80mm_A4.pdf
 ├── real_robot/                    # Minimal MasterPi calibration, camera, board, server & adapter runtime
 ├── harness/                       # Minimal ACT policy, rollout & seg5_v1 segmentation frontend
@@ -115,8 +116,8 @@ UGRP-Sim2Real-MultiRobot-Final/
 │   ├── ras2_green_oof_v2.json
 │   └── ugrp1_exp.json
 ├── tests/
-│   ├── test_green_room_skill.py   # 54 offline unit & mocked-session tests
-│   ├── test_act_3color_pick.py    # 27 offline & real-ACT-model tests
+│   ├── test_green_room_skill.py   # 57 offline unit & mocked-session tests
+│   ├── test_act_3color_pick.py    # 29 offline & real-ACT-model tests
 │   ├── test_door_v2_unit.py       # 8 doorway-v2 safety & preset tests
 │   └── fixtures/                  # Real wrist-camera & ArUco test fixtures
 └── results/
@@ -133,16 +134,16 @@ pip install -r requirements.txt
 ```
 *(To run `tests/test_act_3color_pick.py` or live `--pick-policy act` inference, also install `torch` + `lerobot` and point `UGRP_ACT_MODEL` to the `solo-act-model-wide1-histmask-seg-step8000/actor` checkpoint.)*
 
-### 2. Run Standalone Tests (`89/89` Passing)
+### 2. Run Standalone Tests (`94/94` Passing)
 ```bash
 # Syntax & shell checks
 python3 -m py_compile skills/*.py experiments/*.py tests/*.py scripts/masterpi_robot_server.py
 bash -n experiments/preflight_fleet.sh experiments/run_3r_live_suite.sh
 
-# Core skill & doorway safety suites (62 tests, no GPU/model required)
+# Core skill & doorway safety suites (65 tests, no GPU/model required)
 python3 -m pytest -q tests/test_green_room_skill.py tests/test_door_v2_unit.py
 
-# Zero-shot 3-color ACT suite (27 tests, requires torch + lerobot + UGRP_ACT_MODEL)
+# Zero-shot 3-color ACT suite (29 tests, requires torch + lerobot + UGRP_ACT_MODEL)
 UGRP_ACT_MODEL=<path/to/solo-act-model-wide1-histmask-seg-step8000/actor> \
   <act-venv-python> -m pytest -q tests/test_act_3color_pick.py
 ```
