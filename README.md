@@ -46,9 +46,11 @@ All 4 audited live runs executed the **exact same MuJoCo-trained ACT Transformer
 | Robot | Target Color | Policy (`zero retraining`) | Max Raw `s4` (Cap `2400`) | Pan-Hold Shift (`<= 45 px`) | Outcome |
 | --- | --- | --- | :---: | :---: | --- |
 | **`ras2`** | **Red** 30 mm | Real ACT (`step8000`) | `2236` | **`1.58 px`** | Rigid grasp & lift verified (`finished=True`) |
-| **`ras2`** | **Red** 30 mm (sweep) | Real ACT (`step8000`) | `2313` | **`0.50 px`** | Rigid grasp verified (`ph_ok=True`) + placed at **`AprilTag ID 2`** |
-| **`ugrp1`** | **Green** 30 mm | Real ACT (`step8000`) | `2263` | **`1.50 px`** | Rigid grasp verified (shadow-fallback `ok=True`) + placed at **`AprilTag ID 0`** (`finished=True`) |
-| **`ras1`** | **Blue** 30 mm | Real ACT (`step8000`) | `2266` | **`1.41 px`** | Rigid grasp verified (`ph_ok=True`) |
+| **`ras2`** | **Red** 30 mm (sweep) | Real ACT (`step8000`) | `2313` | **`0.50 px`** | Rigid grasp verified (`ph_ok=True`); Stage 2 in the same run **aborted** (`lost sign 2 during approach`). A separate follow-up sign-place run then placed the cube at **`AprilTag ID 2`** (`finished=True`). |
+| **`ugrp1`** | **Green** 30 mm | Real ACT (`step8000`) | `2263` | **`1.50 px`** | Rigid grasp verified (shadow-fallback `ok=True`, re-evaluated from saved frames); a separate follow-up sign-place run placed it at **`AprilTag ID 0`** (`finished=True`) |
+| **`ras1`** | **Blue** 30 mm | Real ACT (`step8000`) | `2266` | **`1.41 px`** | Rigid grasp verified (`ph_ok=True`); Stage 2 sign search did not find `ID 1` in that run |
+
+> The "placed" figures below are post-release verification frames taken after the arm retracts, so the wall tag is in view and the cube may sit below the frame edge.
 
 ### Visual Evidence (Real Wrist-Camera Captures & `seg5_v1` Overlays)
 
@@ -153,6 +155,14 @@ cat /tmp/final_repo_dry/comparison_table.md
 
 ### 4. Live Robot Execution
 See [docs/REAL_EXP_PLAYBOOK.md](docs/REAL_EXP_PLAYBOOK.md) for wall-sign printing, fleet preflight, and live 3-robot Ping-Pong execution.
+
+---
+
+## Known Limitations
+- **Stage 2 doorway-line placement is not standalone yet.** `skills/track_door_segment_v2.py` runs on the robot and imports `green_wall_mapper`, `ras1_door_observation`, and `run_ras1_door_approach`, which this repo does not include. Unit tests stub them out. Sign placement (`pick-and-sign-place`) and picking do not depend on them.
+- **`experiments/preflight_fleet.sh --apply`** expects `sync_fleet_servers.sh` and `configs/camera-chain.json`, which this repo does not include. Check-only mode (no `--apply`) works as-is.
+- `tests/test_door_v2_unit.py::test_grasp_deterministic_rig_presets` checks the `s4` caps against `skills/green_room_skill.py` presets, because the original `grasp_deterministic.py` script is not part of this repo.
+- The `CMAS vs OWN` numbers above come from a dry-run planning benchmark. Live 3-robot physical trials are still pending.
 
 ---
 
