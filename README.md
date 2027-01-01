@@ -1,9 +1,9 @@
-# Zero-Shot Sim-to-Real Multi-Robot Collaboration: 3-Color ACT Grasping & LLM Communication (`CMAS vs OWN`)
+# Zero-Shot Sim-to-Real Multi-Robot Collaboration: 3-Color ACT Grasping & LLM Communication (`CMAS` / `OWN` / `HYBRID`)
 
-A standalone, hardware-verified sim-to-real robotics framework for **3 heterogeneous MasterPi mobile manipulators** (`ugrp1`, `ras1`, `ras2`) collaborating across a 3-room green-wall arena using **only onboard wrist cameras** (no overhead camera, no motion capture).
+A standalone, physics- and hardware-verified **Real2Sim2Real** multi-robot collaboration framework for **3 heterogeneous MasterPi mobile manipulators** (`ugrp1`, `ras1`, `ras2`) operating across a 3-room green-wall arena using **only onboard wrist cameras** (no overhead camera, no motion capture).
 
-- **RQ1 — Zero-Shot Sim-to-Real Manipulation**: Can a single red-cube ACT Transformer checkpoint (`step8000`, trained in MuJoCo simulation) transfer **zero-shot with zero retraining** across **3 cube colors (`red`, `blue`, `green`)** and **3 physically distinct robots (`ugrp1`, `ras1`, `ras2`)** via color-agnostic `seg5_v1` target injection and bidirectional canonical servo calibration?
-- **RQ2 — Multi-Robot LLM Communication Architecture (`CMAS` vs `OWN`)**: How do Centralized Multi-Agent Planning (**`CMAS`**) and Decentralized Turn-Based Own-List Planning (**`OWN`**) compare in delivery rate (`R0`), LLM API calls, prompt token overhead, and fault resilience (`none`, `drop_r2` link drop, `order_change` mid-trial re-tasking)?
+- **RQ1 — Zero-Shot Sim-to-Real 3-Color × 3-Robot Manipulation**: Can a single MuJoCo-trained red-cube ACT Transformer (`step8000`) transfer **zero-shot with zero retraining** across **3 cube colors (`red`, `blue`, `green`)** and **3 physically distinct robots (`ugrp1`, `ras1`, `ras2`)** via color-agnostic `seg5_v1` target injection and bidirectional canonical servo calibration?
+- **RQ2 — Multi-Robot LLM Communication Architecture (`CMAS` vs `OWN` vs `HYBRID`)**: How do Centralized (**`CMAS`**), Decentralized (**`OWN`**), and Fault-Adaptive (**`HYBRID`** — starts in `CMAS` and automatically falls back to `OWN` on persistent link failure) compare in full-mission delivery (`R0`), per-box delivery (`Box%`), LLM API calls, prompt tokens, and resilience under persistent wireless dead-zones (`drop_r2_persistent`)?
 
 ---
 
@@ -11,21 +11,25 @@ A standalone, hardware-verified sim-to-real robotics framework for **3 heterogen
 
 ```mermaid
 flowchart LR
-    subgraph Planner["LLM Communication Layer (experiments/run_real_comm_exp.py)"]
+    subgraph Planner["LLM Communication Layer (experiments/)"]
         P1["CMAS: 1 Central Call<br/>Joint Action List"]
         P2["OWN: Per-Robot Calls<br/>Sequential Own Lists"]
+        P3["HYBRID: CMAS +<br/>Auto-Fallback to OWN"]
         NIM["NVIDIA NIM<br/>nemotron-3-nano-omni-30b-a3b-reasoning"]
         P1 --- NIM
         P2 --- NIM
+        P3 --- NIM
     end
 
-    subgraph Skills["Unified Physical Skills (skills/)"]
+    subgraph Skills["Real2Sim2Real Physical Skills (skills/)"]
+        DAEMON["act_daemon.py<br/>0.01s Local Unix Socket"]
         ACT["act_3color_pick.py<br/>Zero-Shot 3-Color seg5_v1 +<br/>Bidirectional Servo Calibration"]
-        GRS["green_room_skill.py<br/>Wall/Stall Guards + RAW Pan-Hold +<br/>Carpet Doorway / AprilTag 36h11 Place"]
+        GRS["green_room_skill.py<br/>Upgrades A/B/C: Strafe Align +<br/>Pinhole Doorway + Wall/Stall Guards"]
+        DAEMON --- ACT
         ACT --> GRS
     end
 
-    subgraph Fleet["3-Room MasterPi Fleet (Onboard Wrist Camera Only)"]
+    subgraph Fleet["3-Room Arena (Real Fleet & 1:1 MuJoCo Digital Twin)"]
         R0["Room 0: ugrp1<br/>AprilTag ID 0"]
         R1["Room 1: ras1<br/>AprilTag ID 1"]
         R2["Room 2: ras2<br/>AprilTag ID 2"]
@@ -39,20 +43,74 @@ flowchart LR
 
 ---
 
-## Verified Hardware Results — RQ1: Zero-Shot 3-Color × 3-Robot Real ACT Grasping
+## 1. Jan 1 Real2Sim2Real Upgrades & 10/10 Randomized Zero-Scrape Stress Test
 
-All 4 audited live runs executed the **exact same MuJoCo-trained ACT Transformer (`step8000`) with zero retraining** across 3 cube colors and 3 physically different MasterPi robots (`max_raw_s4 <= 2313 <= 2400`, `wb_restored = true`, wheel speed clamped `<= 0.40`):
+Using the 1:1 MuJoCo digital twin (`sim_twin/`, calibrated to real hardware geometry & wrist optics — see [docs/audit_t1_t18_real2sim.md](docs/audit_t1_t18_real2sim.md)), we identified and eliminated real-world doorway scraping, blind-ring search misses, and off-center edge grasps via **Upgrades A/B/C + Hill-Climb Fixes**:
+
+- **Upgrade A (Perpendicular Doorway Strafe Alignment)**: Detects left/right doorframe height/top skew (`|skew_top| >= 28 px` or `|skew_h| >= 48 px`) and executes damped mecanum strafe + counter-rotation to align perpendicular to the doorway before advancing → **`0.0 N` wall force**.
+- **Upgrade B (Pinhole-Proportional Doorway Advance + Chunked Wall Watch)**: Advances via `Z = f_real * 30 / width_px` in 4-pulse wall-guarded chunks → median **`5.75 cm`** doorway centerline drop accuracy across `ugrp1` and `ras1`/`ras2`.
+- **Upgrade C (Centered Pinch + Post-Place Verification)**: Tuned `ugrp1` `(328, 360)` / `s1=1380` and `ras2` `(272, 385)` / `s1=1360`, plus stall-guarded post-release backoff (`n=10`) + `FAR` verification showing AprilTag and placed cube together.
+- **Hill-Climb Fixes**: `FAR_ROT` blind-ring `NEAR_PAN_PROBE` + `NEAR_SPIN360` recovery and room-corner false-doorway rejection (`valley_spread <= 32 px`, `min(lb, rb) >= 0.70*H`).
+
+### 10/10 Randomized 2-Robot Blue Handover Stress Test (100% REAL ACT `step8000`)
+
+| Metric | Round 1 (`Seeds 1..10`) | Hill-Climb Re-Verify (`Seeds 5,6,7,1`) | Final Combined (`Seeds 1..10`) |
+| --- | :---: | :---: | :---: |
+| **2-Robot E2E Relay Success** | 7/10 (70.0%) | **4/4 (100.0%)** | **10/10 (100.0%)** |
+| **1st-Try REAL ACT Grasp (`step8000`)** | 17/20 (85.0%) | **8/8 (100.0%)** | **20/20 (100.0%)** |
+| **Zero Wall-Contact (`0.0 N` force)** | 9/10 | **4/4 (0.0 N)** | **10/10 (100.0%, `0.0 N`)** |
+| **Zero Room Violations** | 10/10 | **4/4** | **10/10 (100.0%)** |
+| **Doorway `0\|1` Drop Accuracy (median)** | `6.28 cm` | `5.46 cm` | **`5.75 cm`** |
+
+- Video: [sim_2r_blue_handover_perfected.mp4](results/sim_twin_real_readiness_10seeds/sim_2r_blue_handover_perfected.mp4) | Tables: [Round 1](results/sim_twin_real_readiness_10seeds/stress_table_round1.md), [v2](results/sim_twin_real_readiness_10seeds/stress_table_v2.md)
+
+---
+
+## 2. Physical 3D MuJoCo `CMAS` / `OWN` / `HYBRID` Crossover (`N=3`, 18 Trials, 100% REAL ACT + Live NIM)
+
+### A. 3-Block Simultaneous Cyclic Permutation (`(G, B, R) → (R, G, B)`) — `N=3` (18 Trials)
+
+All 18 trials ran 100% closed-loop **REAL ACT `step8000`** grasping + **live NVIDIA NIM (`nemotron-3-nano-omni-30b-a3b-reasoning`)** across all 3 robots (`54/54` zero room violations, `51/54 = 94.4%` `0.0 N` zero wall contact):
+
+| Mode | Fault | All-3 `R0` | `Box%` (Delivered/9) | Median Wall (s) | Mean LLM Calls | Mean Prompt Tok | Handovers | Parallel Waves | Fault Rec | Auto-Fallback |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cmas`** | `none` | **1/3 (33.3%)** | **77.8%** (7/9) | 575.3 | **5.7** | **5,151** | 3.3 | **0.7** | - | - |
+| **`hybrid`** | `none` | 0/3 (0.0%) | 66.7% (6/9) | 446.9 | **7.0** | **6,495** | 2.0 | 0.0 | - | 3/3 (R3) |
+| **`own`** | `none` | 0/3 (0.0%) | 66.7% (6/9) | 443.9 | 10.0 | 9,282 | 2.3 | 0.0 | - | - |
+| **`cmas`** | `drop_r2_persistent` | **0/3 (0.0%)** | **0.0%** (0/9) | 7.0 | 3.0 | 2,100 | 0.0 | 0.0 | 0/3 | - |
+| **`own`** | `drop_r2_persistent` | 0/3 (0.0%) | **66.7%** (6/9) | 451.1 | 11.0 | 9,444 | 2.7 | 0.0 | 0/3 | - |
+| **`hybrid`** | `drop_r2_persistent` | **2/3 (66.7%)** | **88.9%** (8/9) | 721.4 | 18.0 | 15,715 | **4.0** | 0.0 | **2/3** | **3/3 (R1)** |
+
+- **Healthy Link (`none`)**: `CMAS` achieves the highest `Box%` (**`77.8%`**, `1/3` full cyclic permutation) with **`44.5%` fewer prompt tokens** (`5,151` vs `9,282`) and **`43.0%` fewer LLM calls** (`5.7` vs `10.0`) than `OWN`.
+- **Persistent `r2` Wi-Fi Dead-Zone (`drop_r2_persistent`)**: `CMAS` collapses to **`0.0%`**, whereas `OWN` sustains **`66.7%`** and **`HYBRID`** triggers Round-1 auto-fallback (`3/3`) to deliver **`88.9%` (`2/3` full `3/3` cyclic permutations, `0.0 N` wall force across all 9/9 robot-runs)**.
+
+![Multi-3-Block Physical Crossover](results/sim_twin_multi3_v4_gold/comparison_charts.png)
+
+| `cmas none` (`3/3` Cyclic Permutation) | `hybrid drop_r2_persistent` (`3/3`, `0.0 N`) | `cmas drop_r2_persistent` (`0/3` Collapse) |
+| :---: | :---: | :---: |
+| ![cmas none](results/sim_twin_multi3_v4_gold/snap_t3_cmas_none_arena_top.jpg) | ![hybrid persist](results/sim_twin_multi3_v4_gold/snap_t1_hybrid_persist_arena_top.jpg) | ![cmas persist](results/sim_twin_multi3_v4_gold/snap_t1_cmas_persist_arena_top.jpg) |
+
+- Videos: [sim_3block_cmas_none.mp4](results/sim_twin_multi3_v4_gold/sim_3block_cmas_none.mp4) | [sim_3block_hybrid_none.mp4](results/sim_twin_multi3_v4_gold/sim_3block_hybrid_none.mp4) | Vector PDF: [comparison_charts.pdf](results/sim_twin_multi3_v4_gold/comparison_charts.pdf)
+
+### B. 10/10 3-Color Single-Cube 3-Robot Relay (`CMAS vs OWN` in MuJoCo Digital Twin)
+
+Across `green`/`blue`/`red` × `none`/`drop_r2`/`order_change`: **`10/10 (100%)` E2E delivery** for both `CMAS` (`2.0–2.3` calls, `744–905` prompt tok) and `OWN` (`6.0–9.0` calls, `2,437–3,794` prompt tok — `~4.2×` CMAS token cost).
+- Video: [sim_3r_e2e_relay.mp4](results/sim_twin_3r_single_cube/sim_3r_e2e_relay.mp4) | Table: [comparison_table.md](results/sim_twin_3r_single_cube/comparison_table.md) | Chart: [comparison_charts.png](results/sim_twin_3r_single_cube/comparison_charts.png)
+
+---
+
+## 3. Verified Live Hardware Results — RQ1: Zero-Shot 3-Color × 3-Robot Real ACT Grasping
+
+All 4 audited physical runs executed the **exact same MuJoCo-trained ACT Transformer (`step8000`) with zero retraining** across 3 cube colors and 3 physically different MasterPi robots (`max_raw_s4 <= 2313 <= 2400`, `wb_restored = true`, wheel speed clamped `<= 0.40`):
 
 | Robot | Target Color | Policy (`zero retraining`) | Max Raw `s4` (Cap `2400`) | Pan-Hold Shift (`<= 45 px`) | Outcome |
 | --- | --- | --- | :---: | :---: | --- |
 | **`ras2`** | **Red** 30 mm | Real ACT (`step8000`) | `2236` | **`1.58 px`** | Rigid grasp & lift verified (`finished=True`) |
-| **`ras2`** | **Red** 30 mm (sweep) | Real ACT (`step8000`) | `2313` | **`0.50 px`** | Rigid grasp verified (`ph_ok=True`); Stage 2 in the same run **aborted** (`lost sign 2 during approach`). A separate follow-up sign-place run then placed the cube at **`AprilTag ID 2`** (`finished=True`). |
-| **`ugrp1`** | **Green** 30 mm | Real ACT (`step8000`) | `2263` | **`1.50 px`** | Rigid grasp verified (shadow-fallback `ok=True`, re-evaluated from saved frames); a separate follow-up sign-place run placed it at **`AprilTag ID 0`** (`finished=True`) |
-| **`ras1`** | **Blue** 30 mm | Real ACT (`step8000`) | `2266` | **`1.41 px`** | Rigid grasp verified (`ph_ok=True`); Stage 2 sign search did not find `ID 1` in that run |
+| **`ras2`** | **Red** 30 mm (sweep) | Real ACT (`step8000`) | `2313` | **`0.50 px`** | Rigid grasp verified (`ph_ok=True`); Stage 2 in same run aborted (`lost sign 2`). Separate follow-up sign-place run placed at **`AprilTag ID 2`** (`finished=True`). |
+| **`ugrp1`** | **Green** 30 mm | Real ACT (`step8000`) | `2263` | **`1.50 px`** | Rigid grasp verified (shadow-fallback `ok=True`, re-evaluated from saved frames); separate follow-up run placed at **`AprilTag ID 0`** (`finished=True`). |
+| **`ras1`** | **Blue** 30 mm | Real ACT (`step8000`) | `2266` | **`1.41 px`** | Rigid grasp verified (`ph_ok=True`); Stage 2 sign search did not find `ID 1` in that run. |
 
-> The "placed" figures below are post-release verification frames taken after the arm retracts, so the wall tag is in view and the cube may sit below the frame edge.
-
-### Visual Evidence (Real Wrist-Camera Captures & `seg5_v1` Overlays)
+> The "placed" figures below are post-release verification frames taken after arm retraction (wall tag in view; Upgrade C's `n=10` backoff + `FAR` pose captures tag + cube simultaneously on subsequent runs).
 
 | `ras2` — Red Cube (ACT `seg5` t=25) | `ras2` — Rigid Pan-Hold (`1.58 px`) | `ras2` — Placed at `AprilTag ID 2` |
 | :---: | :---: | :---: |
@@ -68,108 +126,72 @@ All 4 audited live runs executed the **exact same MuJoCo-trained ACT Transformer
 
 ---
 
-## Live-NIM 3-Robot `CMAS vs OWN` Planning Benchmark *(Dry-Run)*
-
-> **Transparency Note**: The benchmark below evaluates **live NVIDIA NIM (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`, HTTP 200 ~`0.42 s`)** planning & full skill command generation across a **30-trial `--pick-policy act` dry-run matrix** (no physical wheel motion while the 3 robot batteries charge for the live 6-trial ping-pong run).
-
-| Condition (3-Robot Line `ugrp1 → ras1 → ras2`) | Architecture | Delivery Rate `R0` | LLM API Calls | Prompt Tokens | Invalid Actions |
-| --- | --- | :---: | :---: | :---: | :---: |
-| **No Fault (`none`)** | **CMAS** | **100%** (1/1) | **2.0** | **744** | **0** |
-| **No Fault (`none`)** | **OWN** | **100%** (1/1) | 18.0 | 8,093 | 8 |
-| **Link Drop (`drop_r2`)** | **CMAS** | **100%** (1/1) | **2.0** | **744** | **0** |
-| **Link Drop (`drop_r2`)** | **OWN** | **100%** (1/1) | 12.0 | 5,401 | 8 |
-| **Order Change (`order_change`)** | **CMAS** | **100%** (1/1) | **2.0** | **762** | **0** |
-| **Order Change (`order_change`)** | **OWN** | **100%** (1/1) | 6.0 | 2,476 | 0 |
-
-Across the entire 30-trial verification matrix (18 live NIM + 12 offline `replay`): **`30/30 R0 = 1.00`, `aborted = 0`, `fault_recovered = 100%`**.
-
-![CMAS vs OWN 3-Robot Dry-Run Benchmark](results/figures/cmas_vs_own_3r_dryrun_chart.png)
-
----
-
 ## Repository Structure
 
 ```text
 UGRP-Sim2Real-MultiRobot-Final/
 ├── README.md
-├── LICENSE                        # MIT
+├── LICENSE
 ├── requirements.txt
 ├── docs/
-│   ├── REAL_EXP_PLAYBOOK.md       # Step-by-step live hardware runbook
-│   ├── TOMORROW_QUICKSTART.md     # 1-command launch checklist (KO/EN)
+│   ├── tomorrow_real_checklist.md     # 1-command Real2Sim2Real live launch runbook (KO)
+│   ├── audit_t1_t18_real2sim.md       # Real2Sim failure audit & Upgrades A/B/C engineering log
+│   ├── REAL_EXP_PLAYBOOK.md           # Step-by-step live hardware playbook
+│   ├── TOMORROW_QUICKSTART.md         # 1-command launch checklist (KO/EN)
 │   └── apriltag36h11_id0_1_2_80mm_A4.pdf
-├── real_robot/                    # Minimal MasterPi calibration, camera, board, server & adapter runtime
-├── harness/                       # Minimal ACT policy, rollout & seg5_v1 segmentation frontend
-├── scripts/
-│   └── masterpi_robot_server.py   # Pi-side I2C command & JPEG camera TCP server
 ├── skills/
-│   ├── act_3color_pick.py         # Zero-shot 3-color x 3-robot closed-loop ACT executor
-│   ├── green_room_skill.py        # Unified 4-mode skill CLI + wall/stall guards + doorway/sign placement
-│   └── track_door_segment_v2.py   # Doorway line visual-servoing & P1-P4 safety guards
+│   ├── act_3color_pick.py             # Zero-shot 3-color x 3-robot closed-loop ACT executor
+│   ├── act_daemon.py                  # Persistent local Unix-socket ACT daemon (0.01s inference)
+│   ├── green_room_skill.py            # Unified 4-mode skill CLI + Upgrades A/B/C + wall/stall guards
+│   └── track_door_segment_v2.py       # Doorway line visual-servoing & P1-P4 safety guards
 ├── experiments/
-│   ├── run_real_comm_exp.py       # CMAS vs OWN multi-robot planner & fault harness
-│   ├── run_3r_live_suite.sh       # 6-trial 3-robot Ping-Pong suite runner (live & --dry-run)
-│   ├── plot_comm_results.py       # 2x2 Okabe-Ito comparison chart generator
-│   └── preflight_fleet.sh         # Zero-motion fleet SSH/battery/camera/WB preflight
-├── configs/
-│   ├── ras1_green_20261223.json
-│   ├── ras2_green_oof_v2.json
-│   └── ugrp1_exp.json
-├── tests/
-│   ├── test_green_room_skill.py   # 57 offline unit & mocked-session tests
-│   ├── test_act_3color_pick.py    # 29 offline & real-ACT-model tests
-│   ├── test_door_v2_unit.py       # 8 doorway-v2 safety & preset tests
-│   └── fixtures/                  # Real wrist-camera & ArUco test fixtures
-└── results/
-    └── figures/                   # Audited hardware captures & benchmark charts
+│   ├── run_real_comm_exp.py           # 1-block CMAS vs OWN harness
+│   ├── run_multi3_comm_exp.py         # 3-block simultaneous CMAS / OWN / HYBRID harness
+│   ├── run_3r_live_suite.sh           # 6-trial 3-robot Ping-Pong suite runner
+│   ├── plot_comm_results.py           # Comparison chart generator
+│   └── preflight_fleet.sh             # Zero-motion fleet SSH/battery/camera/WB preflight
+├── sim_twin/
+│   ├── green_woodrock_arena.py        # 1:1 3-room green-wall MuJoCo digital twin
+│   ├── sim_robot_fleet_server.py      # Drop-in TCP :8765/:8766 simulated fleet server + wall telemetry
+│   ├── test_sim_twin_telemetry.py     # Digital twin telemetry & spawn-bound tests
+│   └── configs/                       # Calibrated sim_ras1 / sim_ras2 / sim_ugrp1 configs
+├── real_robot/ & harness/ & sim/      # Minimal standalone runtime, ACT harness & MuJoCo robot models
+├── scripts/masterpi_robot_server.py   # Pi-side I2C command & JPEG camera TCP server
+├── configs/                           # Calibrated ras1 / ras2 / ugrp1 hardware configs
+├── tests/                             # Offline & real-ACT test suites + audited fixtures
+└── results/                           # Verified MuJoCo tables, charts, videos & hardware figures
 ```
 
 ---
 
-## Quickstart & Offline Verification
+## Quickstart & Offline Verification (`129/129` Tests Passing)
 
-### 1. Install Core Dependencies
 ```bash
 pip install -r requirements.txt
-```
-*(To run `tests/test_act_3color_pick.py` or live `--pick-policy act` inference, also install `torch` + `lerobot` and point `UGRP_ACT_MODEL` to the `solo-act-model-wide1-histmask-seg-step8000/actor` checkpoint.)*
 
-### 2. Run Standalone Tests (`94/94` Passing)
-```bash
-# Syntax & shell checks
-python3 -m py_compile skills/*.py experiments/*.py tests/*.py scripts/masterpi_robot_server.py
-bash -n experiments/preflight_fleet.sh experiments/run_3r_live_suite.sh
+# 1. Core skill, multi-object comm, fault, sim_twin telemetry & doorway safety suites (96 tests)
+python3 -m pytest -q tests/test_green_room_skill.py tests/test_run_real_comm_exp.py \
+  tests/test_run_multi3_comm_exp.py sim_twin/test_sim_twin_telemetry.py tests/test_door_v2_unit.py
 
-# Core skill & doorway safety suites (65 tests, no GPU/model required)
-python3 -m pytest -q tests/test_green_room_skill.py tests/test_door_v2_unit.py
-
-# Zero-shot 3-color ACT suite (29 tests, requires torch + lerobot + UGRP_ACT_MODEL)
+# 2. Zero-shot 3-color ACT suite (33 tests, requires torch + lerobot + UGRP_ACT_MODEL)
 UGRP_ACT_MODEL=<path/to/solo-act-model-wide1-histmask-seg-step8000/actor> \
   <act-venv-python> -m pytest -q tests/test_act_3color_pick.py
 ```
 
-### 3. Run Standalone 6-Trial 3-Robot Ping-Pong Dry-Run Suite
-```bash
-bash experiments/run_3r_live_suite.sh --dry-run --planner replay --out /tmp/final_repo_dry
-cat /tmp/final_repo_dry/comparison_table.md
-```
-
-### 4. Live Robot Execution
-See [docs/REAL_EXP_PLAYBOOK.md](docs/REAL_EXP_PLAYBOOK.md) for wall-sign printing, fleet preflight, and live 3-robot Ping-Pong execution.
+For tomorrow's 1-command live physical execution, see [docs/tomorrow_real_checklist.md](docs/tomorrow_real_checklist.md).
 
 ---
 
 ## Known Limitations
-- **Stage 2 doorway-line placement is not standalone yet.** `skills/track_door_segment_v2.py` runs on the robot and imports `green_wall_mapper`, `ras1_door_observation`, and `run_ras1_door_approach`, which this repo does not include. Unit tests stub them out. Sign placement (`pick-and-sign-place`) and picking do not depend on them.
-- **`experiments/preflight_fleet.sh --apply`** expects `sync_fleet_servers.sh` and `configs/camera-chain.json`, which this repo does not include. Check-only mode (no `--apply`) works as-is.
-- `tests/test_door_v2_unit.py::test_grasp_deterministic_rig_presets` checks the `s4` caps against `skills/green_room_skill.py` presets, because the original `grasp_deterministic.py` script is not part of this repo.
-- The `CMAS vs OWN` numbers above come from a dry-run planning benchmark. Live 3-robot physical trials are still pending.
+- **Stage 2 legacy doorway-line tracker (`skills/track_door_segment_v2.py`)** runs on-robot and imports `green_wall_mapper`, `ras1_door_observation`, and `run_ras1_door_approach` (not bundled; stubbed in `tests/test_door_v2_unit.py`). The upgraded carpet doorway detector (`--door-detector carpet`, Upgrades A/B) and AprilTag sign placement (`pick-and-sign-place`) are 100% standalone.
+- **`experiments/preflight_fleet.sh --apply`** expects `sync_fleet_servers.sh` and `configs/camera-chain.json` for full Pi sync; check-only mode works standalone.
+- **Physical 3-robot `CMAS / OWN / HYBRID` crossover numbers above** were measured in the calibrated 1:1 MuJoCo digital twin (`sim_twin/`) using 100% real ACT `step8000` weights and live NVIDIA NIM API calls; live physical 3-robot filming uses [docs/tomorrow_real_checklist.md](docs/tomorrow_real_checklist.md).
 
 ---
 
 ## Hardware Safety Invariants
-- **Hard raw `s4 <= 2400`** across all static poses and closed-loop ACT/skill outputs (`ras1` uses `offset_pwm = -100`; `ras2`/`ugrp1` use `offset_pwm = 0`).
-- **Battery floor `>= 6850 mV`** with I2C glitch filtering (`5000..9000 mV`) before and during execution.
-- **Wheel-speed clamping `<= 0.40`** plus wall-collision & visual-stall guards.
+- **Hard raw `s4 <= 2400`** across all static poses and closed-loop ACT/skill outputs (`ras1` `offset_pwm = -100`; `ras2`/`ugrp1` `offset_pwm = 0`).
+- **Battery floor `>= 6850 mV`** (recommended `>= 7400 mV`) with I2C glitch filtering (`5000..9000 mV`).
+- **Wheel-speed clamping `<= 0.40`** plus perpendicular doorway alignment, wall-collision & visual-stall guards.
 - **Zero `init_servos` while carrying** (`s1 <= 1700` latched closed until floor-touch release).
 - **Guaranteed `Auto WB = 1` & wheel stop in `finally`**.

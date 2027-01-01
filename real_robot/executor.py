@@ -23,7 +23,7 @@ from pathlib import Path
 
 from .calibration import SIM_SERVO_SLEW_PWM_PER_S, Calibration
 
-_CONTRACT_PATH = Path(__file__).resolve().parents[1] / 'solo_pipeline' / 'harness' / 'grasp_act_contract.py'
+_CONTRACT_PATH = Path(__file__).resolve().parents[1] / 'harness' / 'grasp_act_contract.py'
 
 
 def _load_contract():
