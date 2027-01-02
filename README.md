@@ -68,29 +68,29 @@ Using the 1:1 MuJoCo digital twin (`sim_twin/`, calibrated to real hardware geom
 
 ## 2. Physical 3D MuJoCo `CMAS` / `OWN` / `HYBRID` Crossover (`N=3`, 18 Trials, 100% REAL ACT + Live NIM)
 
-### A. 3-Block Simultaneous Cyclic Permutation (`(G, B, R) → (R, G, B)`) — `N=3` (18 Trials)
+### A. 3-Block Simultaneous Cyclic Permutation (`(G, B, R) → (R, G, B)`) — `v5_fair` (`N=3`, 18 Trials, 100% Fair Symmetric Spawns)
 
-All 18 trials ran 100% closed-loop **REAL ACT `step8000`** grasping + **live NVIDIA NIM (`nemotron-3-nano-omni-30b-a3b-reasoning`)** across all 3 robots (`54/54` zero room violations, `51/54 = 94.4%` `0.0 N` zero wall contact):
+All 18 trials ran 100% closed-loop **REAL ACT `step8000`** grasping + **live NVIDIA NIM (`nemotron-3-nano-omni-30b-a3b-reasoning`)** across all 3 robots with mirror-symmetric non-overlapping spawns and uniform obstacle-sidestep / pre-`SIGN_SCAN` retreat across all modes (**`54/54 = 100.0%` zero wall-contact `0.0 N` & `54/54 = 100.0%` zero room violations**):
 
 | Mode | Fault | All-3 `R0` | `Box%` (Delivered/9) | Median Wall (s) | Mean LLM Calls | Mean Prompt Tok | Handovers | Parallel Waves | Fault Rec | Auto-Fallback |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`cmas`** | `none` | **1/3 (33.3%)** | **77.8%** (7/9) | 575.3 | **5.7** | **5,151** | 3.3 | **0.7** | - | - |
-| **`hybrid`** | `none` | 0/3 (0.0%) | 66.7% (6/9) | 446.9 | **7.0** | **6,495** | 2.0 | 0.0 | - | 3/3 (R3) |
-| **`own`** | `none` | 0/3 (0.0%) | 66.7% (6/9) | 443.9 | 10.0 | 9,282 | 2.3 | 0.0 | - | - |
-| **`cmas`** | `drop_r2_persistent` | **0/3 (0.0%)** | **0.0%** (0/9) | 7.0 | 3.0 | 2,100 | 0.0 | 0.0 | 0/3 | - |
-| **`own`** | `drop_r2_persistent` | 0/3 (0.0%) | **66.7%** (6/9) | 451.1 | 11.0 | 9,444 | 2.7 | 0.0 | 0/3 | - |
-| **`hybrid`** | `drop_r2_persistent` | **2/3 (66.7%)** | **88.9%** (8/9) | 721.4 | 18.0 | 15,715 | **4.0** | 0.0 | **2/3** | **3/3 (R1)** |
+| **`cmas`** | `none` | 1/3 (33.3%) | **77.8%** (7/9) | **378.2** | **5.0** | **4,365** | 2.7 | **0.3** | - | - |
+| **`hybrid`** | `none` | 1/3 (33.3%) | 55.6% (5/9) | 408.7 | **5.7** | **5,329** | 2.0 | 0.0 | - | 1/3 |
+| **`own`** | `none` | **3/3 (100.0%)** | **100.0%** (9/9) | 663.7 | 15.0 | 14,624 | 4.0 | 0.0 | - | - |
+| **`cmas`** | `drop_r2_persistent` | **0/3 (0.0%)** | **0.0%** (0/9) | 7.2 | 3.0 | 2,100 | 0.0 | 0.0 | 0/3 | - |
+| **`own`** | `drop_r2_persistent` | **3/3 (100.0%)** | **100.0%** (9/9) | 704.6 | 15.0 | 13,357 | 4.0 | 0.0 | **3/3** | - |
+| **`hybrid`** | `drop_r2_persistent` | **3/3 (100.0%)** | **100.0%** (9/9) | 637.1 | 16.0 | 14,096 | 4.0 | 0.0 | **3/3** | **3/3 (R1)** |
 
-- **Healthy Link (`none`)**: `CMAS` achieves the highest `Box%` (**`77.8%`**, `1/3` full cyclic permutation) with **`44.5%` fewer prompt tokens** (`5,151` vs `9,282`) and **`43.0%` fewer LLM calls** (`5.7` vs `10.0`) than `OWN`.
-- **Persistent `r2` Wi-Fi Dead-Zone (`drop_r2_persistent`)**: `CMAS` collapses to **`0.0%`**, whereas `OWN` sustains **`66.7%`** and **`HYBRID`** triggers Round-1 auto-fallback (`3/3`) to deliver **`88.9%` (`2/3` full `3/3` cyclic permutations, `0.0 N` wall force across all 9/9 robot-runs)**.
+- **Healthy Link (`none`)**: `CMAS` cuts prompt tokens by **`70.2%`** (`4,365` vs `14,624`) and LLM calls by **`66.7%`** (`5.0` vs `15.0`) compared to `OWN` (`100.0%` delivery), while `HYBRID` saves `63.6%` prompt tokens (`5,329`).
+- **Persistent `r2` Wi-Fi Dead-Zone (`drop_r2_persistent`)**: `CMAS` collapses to **`0.0%`**, whereas both `OWN` (`3/3 = 100.0%`) and **`HYBRID`** (`3/3 = 100.0%`, Round-1 auto-fallback `3/3`) achieve **100% full cyclic permutation with `0.0 N` wall force across all 54/54 robot-runs**.
 
-![Multi-3-Block Physical Crossover](results/sim_twin_multi3_v4_gold/comparison_charts.png)
+![Multi-3-Block Physical Crossover v5_fair](results/sim_twin_multi3_v5_fair/comparison_charts.png)
 
 | `cmas none` (`3/3` Cyclic Permutation) | `hybrid drop_r2_persistent` (`3/3`, `0.0 N`) | `cmas drop_r2_persistent` (`0/3` Collapse) |
 | :---: | :---: | :---: |
-| ![cmas none](results/sim_twin_multi3_v4_gold/snap_t3_cmas_none_arena_top.jpg) | ![hybrid persist](results/sim_twin_multi3_v4_gold/snap_t1_hybrid_persist_arena_top.jpg) | ![cmas persist](results/sim_twin_multi3_v4_gold/snap_t1_cmas_persist_arena_top.jpg) |
+| ![cmas none](results/sim_twin_multi3_v5_fair/snap_t1_cmas_none_arena_top.jpg) | ![hybrid persist](results/sim_twin_multi3_v5_fair/snap_t1_hybrid_drop_r2_persistent_arena_top.jpg) | ![cmas persist](results/sim_twin_multi3_v5_fair/snap_t1_cmas_drop_r2_persistent_arena_top.jpg) |
 
-- Videos: [sim_3block_cmas_none.mp4](results/sim_twin_multi3_v4_gold/sim_3block_cmas_none.mp4) | [sim_3block_hybrid_none.mp4](results/sim_twin_multi3_v4_gold/sim_3block_hybrid_none.mp4) | Vector PDF: [comparison_charts.pdf](results/sim_twin_multi3_v4_gold/comparison_charts.pdf)
+- Videos (`v5_fair`): [sim_3block_cmas_none.mp4](results/sim_twin_multi3_v5_fair/sim_3block_cmas_none.mp4) | [sim_3block_hybrid_none.mp4](results/sim_twin_multi3_v5_fair/sim_3block_hybrid_none.mp4) | Vector PDF: [comparison_charts.pdf](results/sim_twin_multi3_v5_fair/comparison_charts.pdf) *(earlier `v4_gold` baseline archived under `results/sim_twin_multi3_v4_gold/`)*
 
 ### B. 10/10 3-Color Single-Cube 3-Robot Relay (`CMAS vs OWN` in MuJoCo Digital Twin)
 
@@ -164,12 +164,12 @@ UGRP-Sim2Real-MultiRobot-Final/
 
 ---
 
-## Quickstart & Offline Verification (`129/129` Tests Passing)
+## Quickstart & Offline Verification (`130/130` Tests Passing)
 
 ```bash
 pip install -r requirements.txt
 
-# 1. Core skill, multi-object comm, fault, sim_twin telemetry & doorway safety suites (96 tests)
+# 1. Core skill, multi-object comm, fault, sim_twin telemetry & doorway safety suites (97 tests)
 python3 -m pytest -q tests/test_green_room_skill.py tests/test_run_real_comm_exp.py \
   tests/test_run_multi3_comm_exp.py sim_twin/test_sim_twin_telemetry.py tests/test_door_v2_unit.py
 
